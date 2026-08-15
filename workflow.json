@@ -1,0 +1,106 @@
+{
+  "name": "Doctor Contact Form to WhatsApp + Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doctor-contact",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-contact",
+      "name": "Webhook (Contact Form)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [0, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "fullName", "value": "={{ $json.body.fullName || $json.body.name || '' }}" },
+            { "name": "email", "value": "={{ $json.body.email || '' }}" },
+            { "name": "phone", "value": "={{ $json.body.phone || '' }}" },
+            { "name": "subject", "value": "={{ $json.body.subject || '' }}" },
+            { "name": "message", "value": "={{ $json.body.message || $json.body.notes || '' }}" },
+            { "name": "submittedAt", "value": "={{ new Date().toISOString() }}" }
+          ]
+        }
+      },
+      "id": "normalize-contact",
+      "name": "Normalize Contact Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": "YOUR_GOOGLE_SHEET_ID",
+        "sheetName": "ContactSubmissions",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": [
+            { "key": "fullName", "columnName": "Full Name" },
+            { "key": "email", "columnName": "Email" },
+            { "key": "phone", "columnName": "Phone" },
+            { "key": "subject", "columnName": "Subject" },
+            { "key": "message", "columnName": "Message" },
+            { "key": "submittedAt", "columnName": "Submitted At" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sheets-contact",
+      "name": "Google Sheets (Save Contact)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "recipientPhone": "={{ $json.ClinicPhone || 'YOUR_CLINIC_WHATSAPP_NUMBER' }}",
+        "message": "={{ '📩 *New Contact Form Submission*\n\n*Name:* ' + $json.fullName + '\n*Email:* ' + $json.email + '\n*Phone:* ' + $json.phone + '\n*Subject:* ' + $json.subject + '\n*Message:* ' + $json.message + '\n*Submitted:* ' + new Date($json.submittedAt).toLocaleString() }}",
+        "options": {}
+      },
+      "id": "whatsapp-contact",
+      "name": "WhatsApp (Notify Clinic)",
+      "type": "n8n-nodes-base.whatsapp",
+      "typeVersion": 1,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nreturn [{\n  json: {\n    success: true,\n    message: 'Thank you for contacting us. We will get back to you shortly.',\n    name: data.fullName\n  }\n}];"
+      },
+      "id": "respond-contact",
+      "name": "Respond to Website",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [800, 300]
+    }
+  ],
+  "connections": {
+    "Webhook (Contact Form)": {
+      "main": [[ { "node": "Normalize Contact Data", "type": "main", "index": 0 } ]]
+    },
+    "Normalize Contact Data": {
+      "main": [[ { "node": "Google Sheets (Save Contact)", "type": "main", "index": 0 } ]]
+    },
+    "Google Sheets (Save Contact)": {
+      "main": [[ { "node": "WhatsApp (Notify Clinic)", "type": "main", "index": 0 } ]]
+    },
+    "WhatsApp (Notify Clinic)": {
+      "main": [[ { "node": "Respond to Website", "type": "main", "index": 0 } ]]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["doctor", "contact", "healthcare"]
+}
